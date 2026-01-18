@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Earn App - Firebase Connected</title>
+    <style>
+        body { font-family: sans-serif; background-color: #2c3e50; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .box { background: #34495e; padding: 20px; border-radius: 10px; text-align: center; width: 80%; max-width: 400px; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px; margin-top: 10px; }
+        .login-btn { background: #4285F4; color: white; }
+        .tap-btn { background: #e74c3c; color: white; width: 100px; height: 100px; border-radius: 50%; font-size: 18px; font-weight: bold; margin-top: 20px; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="box">
+        <h1>Welcome!</h1>
+        <p>Login to save your earnings.</p>
+        <button class="login-btn" onclick="loginWithGoogle()">Login with Google</button>
+    </div>
+
+    <div id="game-screen" class="box hidden">
+        <h3>User: <span id="username">...</span></h3>
+        <h1>Coins: <span id="score">0</span></h1>
+        <button class="tap-btn" onclick="earnCoin()">TAP</button>
+        <p style="font-size: 12px; color: #aaa;">Data saved automatically to Firebase</p>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <script>
+        // --- 1. CONFIGURATION (Isse Apna Data Bharo) ---
+        // Firebase Console se copy kiya hua config yahan paste karna hai:
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY_HERE",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+        let currentUser = null;
+        let currentCoins = 0;
+
+        // --- 2. LOGIN LOGIC ---
+        function loginWithGoogle() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider)
+                .catch(error => alert("Login Failed: " + error.message));
+        }
+
+        // Check agar user pehle se login hai
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                // User Login ho gaya
+                currentUser = user;
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('game-screen').classList.remove('hidden');
+                document.getElementById('username').innerText = user.displayName;
+                
+                // Database se purane coins load karo
+                loadUserCoins();
+            }
+        });
+
+        // --- 3. DATABASE LOGIC ---
+        function loadUserCoins() {
+            const userId = currentUser.uid;
+            // Database path: users -> USER_ID -> coins
+            db.ref('users/' + userId).on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data && data.coins) {
+                    currentCoins = data.coins;
+                } else {
+                    currentCoins = 0; // New user
+                }
+                document.getElementById('score').innerText = currentCoins;
+            });
+        }
+
+        function earnCoin() {
+            if (!currentUser) return;
+            
+            // Coin badhao
+            currentCoins++;
+            
+            // Screen par dikhao
+            document.getElementById('score').innerText = currentCoins;
+
+            // Database me save karo
+            db.ref('users/' + currentUser.uid).update({
+                coins: currentCoins,
+                name: currentUser.displayName,
+                email: currentUser.email
+            });
+        }
+    </script>
+</body>
+</html>
+
